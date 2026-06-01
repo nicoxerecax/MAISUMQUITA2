@@ -1,6 +1,6 @@
 # Quita — Setup de Deploy A
 
-## Pré-requisitos
+## Pré-requisitos FODASE
 - Conta no [Vercel](https://vercel.com)
 - Projeto no [Supabase](https://supabase.com)
 - Node.js >= 18
