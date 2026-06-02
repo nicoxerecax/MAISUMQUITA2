@@ -15,9 +15,9 @@ const FRASES = [
   'Você só precisa vencer 1 dia de cada vez!',
 ];
 
-// Etapas: 'boas-vindas' | 'dividas' | 'plano' | 'pessoal' | 'loading'
-const ETAPAS = ['dividas', 'plano', 'pessoal'];
-const ETAPA_LABEL = { dividas: 'Dívidas', plano: 'Plano', pessoal: 'Dados' };
+// NOVA ORDEM: 1.Dívidas → 2.Dados(com renda) → 3.Plano
+const ETAPAS = ['dividas', 'pessoal', 'plano'];
+const ETAPA_LABEL = { dividas: 'Dívidas', pessoal: 'Dados', plano: 'Plano' };
 
 function StepIndicator({ etapa }) {
   return (
@@ -38,6 +38,36 @@ function StepIndicator({ etapa }) {
   );
 }
 
+// Modal de alerta de pagamento excessivo
+function ModalPagamentoAlto({ valor, recomendado, onConfirmar, onAjustar }) {
+  return (
+    <div className="modal-overlay open" onClick={e => e.target === e.currentTarget && onAjustar()}>
+      <div className="modal-box">
+        <div style={{ width: 40, height: 4, background: 'var(--border)', borderRadius: 2, margin: '0 auto 20px' }} />
+        <div style={{ textAlign: 'center', marginBottom: 16 }}>
+          <div style={{ fontSize: 40, marginBottom: 12 }}>⚠️</div>
+          <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>
+            Valor acima do recomendado
+          </h3>
+          <p style={{ fontSize: 14, color: 'var(--text-sub)', lineHeight: 1.6 }}>
+            Você quer pagar <strong>R$ {valor}</strong> a mais por mês, mas recomendamos no máximo{' '}
+            <strong style={{ color: 'var(--teal)' }}>R$ {recomendado}</strong> (30% da sua renda).
+          </p>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 10, lineHeight: 1.5 }}>
+            Comprometer mais que 30% da renda com dívidas pode dificultar pagar despesas essenciais como alimentação, aluguel e transporte.
+          </p>
+        </div>
+        <button className="btn btn-primary" onClick={onConfirmar} style={{ marginBottom: 10 }}>
+          Entendi, quero continuar assim
+        </button>
+        <button className="btn btn-outline" onClick={onAjustar}>
+          Ajustar para o valor recomendado
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Cadastro() {
   const router = useRouter();
   const [etapa, setEtapa] = useState('boas-vindas');
@@ -54,34 +84,36 @@ export default function Cadastro() {
   const [fraseIdx, setFraseIdx] = useState(0);
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [pagamentoExtra, setPagamentoExtra] = useState('');
+  const [showAlertaPagamento, setShowAlertaPagamento] = useState(false);
 
-  // ---- Renda mensal (nova seção) ----
-  // tipoRenda: 'minimo' | 'personalizada' | '' (nenhuma ainda)
+  // Renda mensal
   const [tipoRenda, setTipoRenda] = useState('');
   const [rendaPersonalizada, setRendaPersonalizada] = useState('');
 
-  // Valor numérico final da renda (em reais), 0 se ainda não preenchida.
   const rendaMensal = useMemo(() => {
     if (tipoRenda === 'minimo') return SALARIO_MINIMO_2026;
     if (tipoRenda === 'personalizada') return parseCurrency(rendaPersonalizada);
     return 0;
   }, [tipoRenda, rendaPersonalizada]);
 
-  // Calcular comparativo de planos
+  // 30% da renda = limite recomendado
+  const limiteRecomendado = rendaMensal * 0.3;
+
+  // Calcular comparativo de planos (usando renda para sugerir extra)
+  const extraNum = parseCurrency(pagamentoExtra);
   const comparativo = useMemo(() => {
     if (debts.length === 0) return null;
-    const extra = parseFloat(pagamentoExtra.replace(/\./g, '').replace(',', '.')) || 0;
-    return compararPlanos(debts, extra);
-  }, [debts, pagamentoExtra]);
+    return compararPlanos(debts, extraNum);
+  }, [debts, extraNum]);
 
-  // ---- Etapa boas-vindas ----
+  // boas-vindas
   function goToDebts() {
     if (!nomeInicial.trim()) return;
     setFormPessoal(p => ({ ...p, nome: nomeInicial }));
     setEtapa('dividas');
   }
 
-  // ---- Etapa dívidas ----
+  // dívidas
   function addDebt() {
     if (!tmpDebt.credor.trim() || !tmpDebt.valor) return;
     const valor = parseCurrency(tmpDebt.valor);
@@ -97,12 +129,9 @@ export default function Cadastro() {
     setTmpDebt({ credor: '', valor: '', juros: '', vencimento: '' });
   }
   function removeDebt(id) { setDebts(prev => prev.filter(d => d.id !== id)); }
+  function handleDebtKeyDown(e) { if (e.key === 'Enter') addDebt(); }
 
-  function handleDebtKeyDown(e) {
-    if (e.key === 'Enter') addDebt();
-  }
-
-  // ---- Etapa pessoal ----
+  // pessoal
   const senhaScore = forca(formPessoal.senha);
   const rendaValida = rendaMensal > 0;
   const pessoalValido =
@@ -114,7 +143,25 @@ export default function Cadastro() {
     rendaValida &&
     lgpdAceito;
 
+  // Ao ir para plano, pré-preencher pagamento extra com 30% da renda se não preenchido
+  function irParaPlano() {
+    if (!pagamentoExtra && limiteRecomendado > 0) {
+      setPagamentoExtra(limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 }));
+    }
+    setEtapa('plano');
+  }
+
+  // Verificar alerta antes de finalizar
+  function tentarFinalizar() {
+    if (limiteRecomendado > 0 && extraNum > limiteRecomendado) {
+      setShowAlertaPagamento(true);
+      return;
+    }
+    finalizarCadastro();
+  }
+
   async function finalizarCadastro() {
+    setShowAlertaPagamento(false);
     if (!pessoalValido) return;
     setLoading(true);
     setErro('');
@@ -142,7 +189,6 @@ export default function Cadastro() {
         return;
       }
 
-      // Login automático após cadastro
       const { error: loginErr } = await supabase.auth.signInWithPassword({
         email: formPessoal.email,
         password: formPessoal.senha,
@@ -210,14 +256,13 @@ export default function Cadastro() {
             <img src="/logo.png" alt="Quita" style={{ width: 64, height: 64, borderRadius: 18 }} />
             <div style={{ fontSize: 36 }}>👋</div>
           </div>
-          <h1 style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 28, color: '#FFF', fontWeight: 800, letterSpacing: '-0.5px' }}>
+          <h1 style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 28, color: '#FFF', fontWeight: 800 }}>
             Olá! Eu sou o Quita.
           </h1>
           <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', marginTop: 10, lineHeight: 1.6 }}>
             Vou te ajudar a criar um plano personalizado para quitar suas dívidas mais rápido.
           </p>
         </div>
-
         <div style={{ padding: '36px 28px', flex: 1 }}>
           <div className="input-group">
             <label>Como posso te chamar?</label>
@@ -231,7 +276,6 @@ export default function Cadastro() {
               />
             </div>
           </div>
-
           <button className="btn btn-primary" disabled={!nomeInicial.trim()} onClick={goToDebts} style={{ marginTop: 8 }}>
             Começar →
           </button>
@@ -243,11 +287,11 @@ export default function Cadastro() {
     );
   }
 
+  // ETAPA 1: DÍVIDAS
   if (etapa === 'dividas') {
     return (
       <div className="app-container" style={{ padding: '28px 24px', minHeight: '100vh' }}>
         <StepIndicator etapa="dividas" />
-
         <div style={{ marginBottom: 24 }}>
           <h2 className="display-title" style={{ fontSize: 22 }}>Suas dívidas, {nomeInicial}!</h2>
           <p style={{ fontSize: 14, color: 'var(--text-sub)', marginTop: 6, lineHeight: 1.5 }}>
@@ -255,7 +299,6 @@ export default function Cadastro() {
           </p>
         </div>
 
-        {/* Lista */}
         {debts.map((d, i) => (
           <div key={d.id} className="debt-item anim-fade-up">
             <span className="debt-num">#{i + 1}</span>
@@ -271,80 +314,186 @@ export default function Cadastro() {
           </div>
         ))}
 
-        {/* Formulário rápido */}
         <div style={{ background: 'var(--bg-card)', borderRadius: 20, padding: '18px 16px', marginBottom: 16, border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
           <div className="input-group" style={{ marginBottom: 10 }}>
             <label>Credor</label>
             <div className="input-wrap">
-              <input
-                value={tmpDebt.credor}
-                onChange={e => setTmpDebt(p => ({ ...p, credor: e.target.value }))}
-                placeholder="Ex.: Cartão Nubank"
-                onKeyDown={handleDebtKeyDown}
-              />
+              <input value={tmpDebt.credor} onChange={e => setTmpDebt(p => ({ ...p, credor: e.target.value }))} placeholder="Ex.: Cartão Nubank" onKeyDown={handleDebtKeyDown} />
             </div>
           </div>
           <div className="input-group" style={{ marginBottom: 10 }}>
             <label>Valor total da dívida</label>
             <div className="input-wrap">
               <span className="prefix">R$</span>
-              <input
-                className="has-prefix"
-                value={tmpDebt.valor}
-                onChange={e => setTmpDebt(p => ({ ...p, valor: maskCurrency(e.target.value) }))}
-                placeholder="0,00"
-                onKeyDown={handleDebtKeyDown}
-              />
+              <input className="has-prefix" value={tmpDebt.valor} onChange={e => setTmpDebt(p => ({ ...p, valor: maskCurrency(e.target.value) }))} placeholder="0,00" onKeyDown={handleDebtKeyDown} />
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div className="input-group" style={{ marginBottom: 0 }}>
               <label>Juros % a.m.</label>
               <div className="input-wrap">
-                <input
-                  value={tmpDebt.juros}
-                  onChange={e => setTmpDebt(p => ({ ...p, juros: e.target.value.replace(/[^0-9.,]/g,'') }))}
-                  placeholder="Ex.: 3,5"
-                  onKeyDown={handleDebtKeyDown}
-                />
+                <input value={tmpDebt.juros} onChange={e => setTmpDebt(p => ({ ...p, juros: e.target.value.replace(/[^0-9.,]/g,'') }))} placeholder="Ex.: 3,5" onKeyDown={handleDebtKeyDown} />
               </div>
             </div>
             <div className="input-group" style={{ marginBottom: 0 }}>
               <label>Vencimento</label>
               <div className="input-wrap">
-                <input
-                  value={tmpDebt.vencimento}
-                  onChange={e => setTmpDebt(p => ({ ...p, vencimento: maskDate(e.target.value) }))}
-                  placeholder="DD/MM/AAAA"
-                  onKeyDown={handleDebtKeyDown}
-                />
+                <input value={tmpDebt.vencimento} onChange={e => setTmpDebt(p => ({ ...p, vencimento: maskDate(e.target.value) }))} placeholder="DD/MM/AAAA" onKeyDown={handleDebtKeyDown} />
               </div>
             </div>
           </div>
-          <button
-            className="btn btn-secondary"
-            disabled={!tmpDebt.credor.trim() || !tmpDebt.valor}
-            onClick={addDebt}
-            style={{ marginTop: 14 }}
-          >
+          <button className="btn btn-secondary" disabled={!tmpDebt.credor.trim() || !tmpDebt.valor} onClick={addDebt} style={{ marginTop: 14 }}>
             + Adicionar dívida
           </button>
         </div>
 
-        <button
-          className="btn btn-primary"
-          disabled={debts.length === 0}
-          onClick={() => setEtapa('plano')}
-        >
-          {debts.length === 0
-            ? 'Adicione ao menos uma dívida'
-            : `Ver meu plano com ${debts.length} dívida${debts.length !== 1 ? 's' : ''} →`}
+        <button className="btn btn-primary" disabled={debts.length === 0} onClick={() => setEtapa('pessoal')}>
+          {debts.length === 0 ? 'Adicione ao menos uma dívida' : `Continuar com ${debts.length} dívida${debts.length !== 1 ? 's' : ''} →`}
         </button>
         <button className="btn btn-ghost" onClick={() => setEtapa('boas-vindas')} style={{ marginTop: 8 }}>← Voltar</button>
       </div>
     );
   }
 
+  // ETAPA 2: DADOS PESSOAIS + RENDA
+  if (etapa === 'pessoal') {
+    return (
+      <div className="app-container" style={{ padding: '28px 24px', minHeight: '100vh' }}>
+        {showLGPD && (
+          <LGPDModal
+            onConfirm={() => { setLgpdAceito(true); setShowLGPD(false); }}
+            onClose={() => setShowLGPD(false)}
+          />
+        )}
+
+        <StepIndicator etapa="pessoal" />
+
+        <div style={{ marginBottom: 24 }}>
+          <h2 className="display-title" style={{ fontSize: 22 }}>Seus dados</h2>
+          <p style={{ fontSize: 14, color: 'var(--text-sub)', marginTop: 6 }}>Para criar sua conta com segurança.</p>
+        </div>
+
+        {erro && <div className="alert alert-error visible"><span>⚠️</span><span>{erro}</span></div>}
+
+        {/* RENDA MENSAL */}
+        <div style={{ marginBottom: 22 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8, letterSpacing: '1px', textTransform: 'uppercase' }}>
+            Renda mensal
+          </div>
+          <p style={{ fontSize: 13, color: 'var(--text-sub)', marginBottom: 12, lineHeight: 1.5 }}>
+            Vou usar pra recomendar o quanto reservar por mês pras suas dívidas.
+          </p>
+          <div className="income-options">
+            <div className={`income-opt${tipoRenda === 'minimo' ? ' selected' : ''}`} onClick={() => setTipoRenda('minimo')}>
+              <span className="opt-icon">💵</span>
+              <span className="opt-label">Salário mínimo</span>
+              <span className="opt-sub">R$ {SALARIO_MINIMO_2026.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+            </div>
+            <div className={`income-opt${tipoRenda === 'personalizada' ? ' selected' : ''}`} onClick={() => setTipoRenda('personalizada')}>
+              <span className="opt-icon">✏️</span>
+              <span className="opt-label">Personalizada</span>
+              <span className="opt-sub">Digite o valor</span>
+            </div>
+          </div>
+          {tipoRenda === 'minimo' && (
+            <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>Valor de referência atualizado (2026).</p>
+          )}
+          {tipoRenda === 'personalizada' && (
+            <div className="input-group" style={{ marginTop: 12 }}>
+              <label>Quanto você ganha por mês?</label>
+              <div className="input-wrap">
+                <span className="prefix">R$</span>
+                <input className="has-prefix" value={rendaPersonalizada} onChange={e => setRendaPersonalizada(maskCurrency(e.target.value))} placeholder="0,00" inputMode="numeric" />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="input-group">
+          <label>Nome completo</label>
+          <div className="input-wrap">
+            <input value={formPessoal.nome} onChange={e => setFormPessoal(p => ({ ...p, nome: filterName(e.target.value) }))} placeholder="Seu nome completo" />
+          </div>
+        </div>
+
+        <div className="input-group">
+          <label>CPF</label>
+          <div className="input-wrap">
+            <input value={formPessoal.cpf} onChange={e => setFormPessoal(p => ({ ...p, cpf: maskCPF(e.target.value) }))} placeholder="000.000.000-00"
+              className={formPessoal.cpf && formPessoal.cpf.replace(/\D/g,'').length === 11 && !validarCPF(formPessoal.cpf) ? 'error' : ''} />
+          </div>
+          {formPessoal.cpf && formPessoal.cpf.replace(/\D/g,'').length === 11 && !validarCPF(formPessoal.cpf) && (
+            <div className="input-error-msg visible">CPF inválido</div>
+          )}
+        </div>
+
+        <div className="input-group">
+          <label>E-mail</label>
+          <div className="input-wrap">
+            <input type="email" value={formPessoal.email} onChange={e => setFormPessoal(p => ({ ...p, email: e.target.value }))} placeholder="seu@email.com"
+              className={formPessoal.email && !validarEmail(formPessoal.email) ? 'error' : ''} />
+          </div>
+          {formPessoal.email && !validarEmail(formPessoal.email) && (
+            <div className="input-error-msg visible">E-mail inválido (ex: usuario@dominio.com)</div>
+          )}
+        </div>
+
+        <div className="input-group">
+          <label>Telefone</label>
+          <div className="input-wrap">
+            <input value={formPessoal.telefone} onChange={e => setFormPessoal(p => ({ ...p, telefone: maskPhone(e.target.value) }))} placeholder="(11) 99999-9999" />
+          </div>
+        </div>
+
+        <div className="input-group">
+          <label>Senha</label>
+          <div className="input-wrap">
+            <input type={mostrarSenha ? 'text' : 'password'} value={formPessoal.senha}
+              onChange={e => setFormPessoal(p => ({ ...p, senha: e.target.value }))}
+              placeholder="Mín. 8 chars, maiúscula, número, especial" />
+            <span className="suffix-icon" onClick={() => setMostrarSenha(v => !v)}>
+              {mostrarSenha ? '🙈' : '👁️'}
+            </span>
+          </div>
+          <div className={`pwd-strength ${senhaScore === 1 ? 'fraca' : senhaScore === 2 ? 'media' : senhaScore === 3 ? 'forte' : ''}`}>
+            <span /><span /><span />
+          </div>
+          {formPessoal.senha && (
+            <div className="pwd-strength-label" style={{ color: senhaScore === 1 ? 'var(--red)' : senhaScore === 2 ? 'var(--orange)' : 'var(--teal)' }}>
+              {senhaScore === 1 ? 'Fraca' : senhaScore === 2 ? 'Média' : senhaScore === 3 ? 'Forte ✓' : ''}
+            </div>
+          )}
+          {formPessoal.senha && !validarSenha(formPessoal.senha) && (
+            <div className="input-error-msg visible">Use maiúscula, número e caractere especial (!@#$%)</div>
+          )}
+        </div>
+
+        <div className="security-badge">
+          <span>🔐</span>
+          <span>CPF criptografado. Dados protegidos conforme a LGPD.</span>
+        </div>
+
+        <label className="checkbox-wrap">
+          <input type="checkbox" checked={lgpdAceito}
+            onChange={e => { if (e.target.checked) setShowLGPD(true); else setLgpdAceito(false); }} />
+          <span>
+            Li e aceito a{' '}
+            <button onClick={() => setShowLGPD(true)}
+              style={{ background: 'none', border: 'none', color: 'var(--teal)', fontWeight: 700, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>
+              Política de Privacidade
+            </button>
+          </span>
+        </label>
+
+        <button className="btn btn-primary" disabled={!pessoalValido} onClick={irParaPlano} style={{ marginTop: 4 }}>
+          Ver meu plano →
+        </button>
+        <button className="btn btn-ghost" onClick={() => setEtapa('dividas')} style={{ marginTop: 8 }}>← Voltar</button>
+      </div>
+    );
+  }
+
+  // ETAPA 3: PLANO
   if (etapa === 'plano') {
     const av = comparativo?.avalanche;
     const bn = comparativo?.boladeneve;
@@ -352,6 +501,18 @@ export default function Cadastro() {
 
     return (
       <div className="app-container" style={{ padding: '28px 24px', minHeight: '100vh' }}>
+        {showAlertaPagamento && (
+          <ModalPagamentoAlto
+            valor={extraNum.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+            recomendado={limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+            onConfirmar={finalizarCadastro}
+            onAjustar={() => {
+              setPagamentoExtra(limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 }));
+              setShowAlertaPagamento(false);
+            }}
+          />
+        )}
+
         <StepIndicator etapa="plano" />
 
         <div style={{ marginBottom: 20 }}>
@@ -361,26 +522,35 @@ export default function Cadastro() {
           </p>
         </div>
 
-        {/* Pagamento extra */}
-        <div className="input-group" style={{ marginBottom: 20 }}>
+        {/* Pagamento extra — pré-preenchido com 30% da renda */}
+        <div className="input-group" style={{ marginBottom: 8 }}>
           <label>Quanto pode pagar a mais por mês? (opcional)</label>
           <div className="input-wrap">
             <span className="prefix">R$</span>
-            <input
-              className="has-prefix"
-              value={pagamentoExtra}
+            <input className="has-prefix" value={pagamentoExtra}
               onChange={e => setPagamentoExtra(maskCurrency(e.target.value))}
-              placeholder="Ex.: 300,00"
-            />
+              placeholder="Ex.: 300,00" />
           </div>
         </div>
 
+        {/* Indicador do limite recomendado */}
+        {limiteRecomendado > 0 && (
+          <div style={{
+            fontSize: 12, color: extraNum > limiteRecomendado ? 'var(--orange)' : 'var(--teal)',
+            marginBottom: 16, fontWeight: 600,
+            background: extraNum > limiteRecomendado ? 'rgba(245,166,35,0.08)' : 'var(--teal-bg)',
+            padding: '8px 12px', borderRadius: 10,
+            border: `1px solid ${extraNum > limiteRecomendado ? 'rgba(245,166,35,0.25)' : 'rgba(16,217,168,0.2)'}`,
+          }}>
+            {extraNum > limiteRecomendado
+              ? `⚠️ Acima do recomendado (máx. R$ ${limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} = 30% da renda)`
+              : `✅ Recomendado: até R$ ${limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} por mês (30% da renda)`}
+          </div>
+        )}
+
         {/* Card Avalanche */}
-        <div
-          className={`plan-compare-card${planoEscolhido === 'avalanche' ? ' selected' : ''}${rec === 'avalanche' ? ' recommended' : ''}`}
-          onClick={() => setPlanoEscolhido('avalanche')}
-          style={{ marginBottom: 12 }}
-        >
+        <div className={`plan-compare-card${planoEscolhido === 'avalanche' ? ' selected' : ''}${rec === 'avalanche' ? ' recommended' : ''}`}
+          onClick={() => setPlanoEscolhido('avalanche')} style={{ marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
             <div style={{ fontSize: 28 }}>⚡</div>
             <div>
@@ -388,13 +558,10 @@ export default function Cadastro() {
               <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>Paga a dívida com maior juros primeiro</div>
             </div>
             <div style={{ marginLeft: 'auto' }}>
-              <div style={{
-                width: 22, height: 22, borderRadius: '50%',
+              <div style={{ width: 22, height: 22, borderRadius: '50%',
                 border: `2px solid ${planoEscolhido === 'avalanche' ? 'var(--teal)' : 'var(--border)'}`,
                 background: planoEscolhido === 'avalanche' ? 'var(--teal)' : 'transparent',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 12, color: '#0C2340',
-              }}>
+                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#0C2340' }}>
                 {planoEscolhido === 'avalanche' ? '✓' : ''}
               </div>
             </div>
@@ -423,11 +590,8 @@ export default function Cadastro() {
         </div>
 
         {/* Card Bola de neve */}
-        <div
-          className={`plan-compare-card${planoEscolhido === 'boladeneve' ? ' selected' : ''}${rec === 'boladeneve' ? ' recommended' : ''}`}
-          onClick={() => setPlanoEscolhido('boladeneve')}
-          style={{ marginBottom: 20 }}
-        >
+        <div className={`plan-compare-card${planoEscolhido === 'boladeneve' ? ' selected' : ''}${rec === 'boladeneve' ? ' recommended' : ''}`}
+          onClick={() => setPlanoEscolhido('boladeneve')} style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
             <div style={{ fontSize: 28 }}>⛄</div>
             <div>
@@ -435,13 +599,10 @@ export default function Cadastro() {
               <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>Quita a menor dívida primeiro (motivação)</div>
             </div>
             <div style={{ marginLeft: 'auto' }}>
-              <div style={{
-                width: 22, height: 22, borderRadius: '50%',
+              <div style={{ width: 22, height: 22, borderRadius: '50%',
                 border: `2px solid ${planoEscolhido === 'boladeneve' ? 'var(--teal)' : 'var(--border)'}`,
                 background: planoEscolhido === 'boladeneve' ? 'var(--teal)' : 'transparent',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 12, color: '#0C2340',
-              }}>
+                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#0C2340' }}>
                 {planoEscolhido === 'boladeneve' ? '✓' : ''}
               </div>
             </div>
@@ -469,201 +630,11 @@ export default function Cadastro() {
           )}
         </div>
 
-        <button className="btn btn-primary" onClick={() => setEtapa('pessoal')}>
-          Continuar com {planoEscolhido === 'avalanche' ? '⚡ Avalanche' : '⛄ Bola de neve'} →
+        <button className="btn btn-primary" disabled={loading} onClick={tentarFinalizar}>
+          {loading ? <><span className="spinner" />Criando conta...</> : `Criar conta com ${planoEscolhido === 'avalanche' ? '⚡ Avalanche' : '⛄ Bola de neve'} →`}
         </button>
-        <button className="btn btn-ghost" onClick={() => setEtapa('dividas')} style={{ marginTop: 8 }}>← Voltar</button>
+        <button className="btn btn-ghost" onClick={() => setEtapa('pessoal')} style={{ marginTop: 8 }}>← Voltar</button>
       </div>
     );
   }
-
-  // Etapa pessoal
-  return (
-    <div className="app-container" style={{ padding: '28px 24px', minHeight: '100vh' }}>
-      {showLGPD && (
-        <LGPDModal
-          onConfirm={() => { setLgpdAceito(true); setShowLGPD(false); }}
-          onClose={() => setShowLGPD(false)}
-        />
-      )}
-
-      <StepIndicator etapa="pessoal" />
-
-      <div style={{ marginBottom: 24 }}>
-        <h2 className="display-title" style={{ fontSize: 22 }}>Seus dados</h2>
-        <p style={{ fontSize: 14, color: 'var(--text-sub)', marginTop: 6 }}>Para criar sua conta com segurança.</p>
-      </div>
-
-      {erro && (
-        <div className="alert alert-error visible">
-          <span>⚠️</span><span>{erro}</span>
-        </div>
-      )}
-
-      {/* ===== NOVA SEÇÃO: RENDA MENSAL ===== */}
-      <div style={{ marginBottom: 22 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8, letterSpacing: '1px', textTransform: 'uppercase' }}>
-          Renda mensal
-        </div>
-        <p style={{ fontSize: 13, color: 'var(--text-sub)', marginBottom: 12, lineHeight: 1.5 }}>
-          Vou usar pra recomendar o quanto reservar por mês pras suas dívidas.
-        </p>
-
-        <div className="income-options">
-          <div
-            className={`income-opt${tipoRenda === 'minimo' ? ' selected' : ''}`}
-            onClick={() => setTipoRenda('minimo')}
-          >
-            <span className="opt-icon">💵</span>
-            <span className="opt-label">Salário mínimo</span>
-            <span className="opt-sub">
-              R$ {SALARIO_MINIMO_2026.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-            </span>
-          </div>
-          <div
-            className={`income-opt${tipoRenda === 'personalizada' ? ' selected' : ''}`}
-            onClick={() => setTipoRenda('personalizada')}
-          >
-            <span className="opt-icon">✏️</span>
-            <span className="opt-label">Personalizada</span>
-            <span className="opt-sub">Digite o valor</span>
-          </div>
-        </div>
-
-        {tipoRenda === 'minimo' && (
-          <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: -4, marginBottom: 4 }}>
-            Valor de referência atualizado (2026).
-          </p>
-        )}
-
-        {tipoRenda === 'personalizada' && (
-          <div className="input-group" style={{ marginBottom: 4 }}>
-            <label>Quanto você ganha por mês?</label>
-            <div className="input-wrap">
-              <span className="prefix">R$</span>
-              <input
-                className="has-prefix"
-                value={rendaPersonalizada}
-                onChange={e => setRendaPersonalizada(maskCurrency(e.target.value))}
-                placeholder="0,00"
-                inputMode="numeric"
-              />
-            </div>
-          </div>
-        )}
-      </div>
-      {/* ===== FIM SEÇÃO RENDA ===== */}
-
-      <div className="input-group">
-        <label>Nome completo</label>
-        <div className="input-wrap">
-          <input
-            value={formPessoal.nome}
-            onChange={e => setFormPessoal(p => ({ ...p, nome: filterName(e.target.value) }))}
-            placeholder="Seu nome completo"
-          />
-        </div>
-      </div>
-
-      <div className="input-group">
-        <label>CPF</label>
-        <div className="input-wrap">
-          <input
-            value={formPessoal.cpf}
-            onChange={e => setFormPessoal(p => ({ ...p, cpf: maskCPF(e.target.value) }))}
-            placeholder="000.000.000-00"
-            className={formPessoal.cpf && formPessoal.cpf.replace(/\D/g,'').length === 11 && !validarCPF(formPessoal.cpf) ? 'error' : ''}
-          />
-        </div>
-        {formPessoal.cpf && formPessoal.cpf.replace(/\D/g,'').length === 11 && !validarCPF(formPessoal.cpf) && (
-          <div className="input-error-msg visible">CPF inválido</div>
-        )}
-      </div>
-
-      <div className="input-group">
-        <label>E-mail</label>
-        <div className="input-wrap">
-          <input
-            type="email"
-            value={formPessoal.email}
-            onChange={e => setFormPessoal(p => ({ ...p, email: e.target.value }))}
-            placeholder="seu@email.com"
-            className={formPessoal.email && !validarEmail(formPessoal.email) ? 'error' : ''}
-          />
-        </div>
-        {formPessoal.email && !validarEmail(formPessoal.email) && (
-          <div className="input-error-msg visible">E-mail inválido (ex: usuario@dominio.com)</div>
-        )}
-      </div>
-
-      <div className="input-group">
-        <label>Telefone</label>
-        <div className="input-wrap">
-          <input
-            value={formPessoal.telefone}
-            onChange={e => setFormPessoal(p => ({ ...p, telefone: maskPhone(e.target.value) }))}
-            placeholder="(11) 99999-9999"
-          />
-        </div>
-      </div>
-
-      <div className="input-group">
-        <label>Senha</label>
-        <div className="input-wrap">
-          <input
-            type={mostrarSenha ? 'text' : 'password'}
-            value={formPessoal.senha}
-            onChange={e => setFormPessoal(p => ({ ...p, senha: e.target.value }))}
-            placeholder="Mín. 8 chars, maiúscula, número, especial"
-          />
-          <span className="suffix-icon" onClick={() => setMostrarSenha(v => !v)}>
-            {mostrarSenha ? '🙈' : '👁️'}
-          </span>
-        </div>
-        <div className={`pwd-strength ${senhaScore === 1 ? 'fraca' : senhaScore === 2 ? 'media' : senhaScore === 3 ? 'forte' : ''}`}>
-          <span /><span /><span />
-        </div>
-        {formPessoal.senha && (
-          <div className="pwd-strength-label" style={{ color: senhaScore === 1 ? 'var(--red)' : senhaScore === 2 ? 'var(--orange)' : 'var(--teal)' }}>
-            {senhaScore === 1 ? 'Fraca' : senhaScore === 2 ? 'Média' : senhaScore === 3 ? 'Forte ✓' : ''}
-          </div>
-        )}
-        {formPessoal.senha && !validarSenha(formPessoal.senha) && (
-          <div className="input-error-msg visible">Use maiúscula, número e caractere especial (!@#$%)</div>
-        )}
-      </div>
-
-      <div className="security-badge">
-        <span>🔐</span>
-        <span>CPF criptografado. Dados protegidos conforme a LGPD.</span>
-      </div>
-
-      <label className="checkbox-wrap">
-        <input
-          type="checkbox"
-          checked={lgpdAceito}
-          onChange={e => { if (e.target.checked) setShowLGPD(true); else setLgpdAceito(false); }}
-        />
-        <span>
-          Li e aceito a{' '}
-          <button
-            onClick={() => setShowLGPD(true)}
-            style={{ background: 'none', border: 'none', color: 'var(--teal)', fontWeight: 700, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
-          >
-            Política de Privacidade
-          </button>
-        </span>
-      </label>
-
-      <button
-        className="btn btn-primary"
-        disabled={!pessoalValido || loading}
-        onClick={finalizarCadastro}
-        style={{ marginTop: 4 }}
-      >
-        {loading ? <><span className="spinner" />Criando conta...</> : 'Criar conta →'}
-      </button>
-      <button className="btn btn-ghost" onClick={() => setEtapa('plano')} style={{ marginTop: 8 }}>← Voltar</button>
-    </div>
-  );
 }
