@@ -13,10 +13,6 @@ export async function GET(request) {
     const userId = await getUserIdFromRequest(request);
     if (!userId) return unauthorized();
 
-    // Rejeitar Content-Type não-JSON (bloqueia CSRF via HTML form)
-    if (!(request.headers.get('content-type') || '').includes('application/json'))
-      return NextResponse.json({ error: 'Content-Type inválido.' }, { status: 415 });
-
     const { data: perfil, error } = await supabaseAdmin
       .from('profiles')
       .select('nome, email, telefone, plano_quitacao, renda_mensal, lgpd_aceito, created_at')
