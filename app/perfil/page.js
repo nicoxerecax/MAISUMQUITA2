@@ -33,7 +33,7 @@ export default function Perfil() {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) { router.replace('/login'); return; }
       setUser(session.user);
-      const res = await fetch('/api/perfil');
+      const res = await fetch('/api/perfil', { headers: { 'Content-Type': 'application/json' } });
       if (res.ok) {
         const json = await res.json();
         setPerfil(json.perfil);
