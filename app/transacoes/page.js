@@ -24,7 +24,7 @@ export default function Transacoes() {
       // Carrega perfil (renda) e dívidas em paralelo
       const [perfilRes, dividasRes] = await Promise.all([
         fetch('/api/perfil', { headers: { 'Content-Type': 'application/json' } }),
-        fetch(`/api/dividas?userId=${session.user.id}`),
+        fetch('/api/dividas'),
       ]);
 
       if (perfilRes.ok) {
