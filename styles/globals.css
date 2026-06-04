@@ -649,3 +649,55 @@ html, body {
   letter-spacing: -0.3px;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---- NAV HIGHLIGHT (Open Finance) ---- */
+.nav-btn.highlight {
+  position: relative;
+}
+.nav-btn.highlight .nav-icon {
+  filter: none;
+  font-size: 22px;
+}
+.nav-btn.highlight .nav-label {
+  color: var(--teal);
+  font-weight: 800;
+}
+.nav-btn.highlight::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 3px;
+  background: var(--teal);
+  border-radius: 0 0 3px 3px;
+}
+
+/* ---- INCOME OPTIONS (cadastro) ---- */
+.income-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.income-opt {
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 12px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.income-opt.selected {
+  border-color: var(--teal);
+  background: var(--teal-bg);
+}
+.income-opt .opt-icon { font-size: 22px; }
+.income-opt .opt-label { font-size: 13px; font-weight: 700; color: var(--text); }
+.income-opt .opt-sub { font-size: 11px; color: var(--text-muted); }
+.income-opt.selected .opt-label { color: var(--teal); }
