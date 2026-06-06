@@ -17,6 +17,7 @@ export default function Dividas() {
   const [toast, setToast] = useState(null);
   const [modalEditar, setModalEditar] = useState(null); // null | debt object
   const [editForm, setEditForm] = useState({});
+  const [mostrarQuitadas, setMostrarQuitadas] = useState(false);
 
   function showToast(msg, tipo = 'sucesso') {
     setToast({ msg, tipo });
@@ -272,10 +273,22 @@ export default function Dividas() {
 
             {quitadas.length > 0 && (
               <>
-                <div style={{ margin: '20px 0 12px', fontSize: 13, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Quitadas 🎉
-                </div>
-                {quitadas.map(d => (
+                <button
+                  onClick={() => setMostrarQuitadas(v => !v)}
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    width: '100%', margin: '20px 0 12px', background: 'none', border: 'none',
+                    padding: 0, cursor: 'pointer',
+                  }}
+                >
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    Quitadas 🎉 ({quitadas.length})
+                  </span>
+                  <span style={{ fontSize: 18, color: 'var(--text-muted)', transition: 'transform 0.2s', display: 'inline-block', transform: mostrarQuitadas ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+                    ›
+                  </span>
+                </button>
+                {mostrarQuitadas && quitadas.map(d => (
                   <div key={d.id} className="debt-list-item" style={{ opacity: 0.6 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
