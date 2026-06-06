@@ -9,12 +9,14 @@ export function AvatarProvider({ children }) {
   const [avatarUrl, setAvatarUrl] = useState(null);
 
   async function recarregarAvatar(uid) {
-    if (!uid) return;
-    try {
-      const { data } = supabase.storage.from('avatars').getPublicUrl(uid);
-      if (data?.publicUrl) setAvatarUrl(`${data.publicUrl}?t=${Date.now()}`);
-    } catch { /* sem foto */ }
-  }
+  if (!uid) return;
+  try {
+    const { data } = await supabase.storage
+      .from('avatars')
+      .createSignedUrl(uid, 60 * 60);
+    if (data?.signedUrl) setAvatarUrl(`${data.signedUrl}&t=${Date.now()}`);
+  } catch { /* sem foto */ }
+}
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
