@@ -1,4 +1,5 @@
 import '../styles/globals.css';
+import { AvatarProvider } from '../components/AvatarContext';
 
 export const metadata = {
   title: 'Quita — Menos dívidas. Mais vida.',
@@ -21,7 +22,9 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <div id="app-shell">
-          {children}
+          <AvatarProvider>
+            {children}
+          </AvatarProvider>
         </div>
       </body>
     </html>
