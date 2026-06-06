@@ -273,15 +273,21 @@ export default function Dashboard() {
         {/* Quick actions */}
         <div className="quick-actions anim-fade-up-delay-1" style={{ marginBottom: 20 }}>
           <button className="quick-btn" onClick={() => setShowModal(true)}>
-            <span className="q-icon">➕</span>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
             <span className="q-label">Nova dívida</span>
           </button>
           <button className="quick-btn" onClick={() => router.push('/pagamento')}>
-            <span className="q-icon">💸</span>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
+            </svg>
             <span className="q-label">Registrar pagamento</span>
           </button>
           <button className="quick-btn" onClick={() => router.push('/plano')}>
-            <span className="q-icon">📊</span>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
             <span className="q-label">Ver plano</span>
           </button>
         </div>
