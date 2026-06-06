@@ -58,22 +58,7 @@ export default function Navbar() {
             aria-label={item.label}
             style={{ color: active ? 'var(--teal)' : item.highlight ? 'var(--teal)' : 'var(--text-muted)' }}
           >
-            {isPerfil && avatarUrl ? (
-              <div style={{
-                width: 24, height: 24, borderRadius: '50%', overflow: 'hidden',
-                border: active ? '2px solid var(--teal)' : '2px solid var(--border)',
-                flexShrink: 0,
-              }}>
-                <img
-                  src={avatarUrl}
-                  alt="Perfil"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={() => {}}
-                />
-              </div>
-            ) : (
-              isPerfil ? <IconUser /> : <item.Icon />
-            )}
+            <item.Icon />
             <span className="nav-label">{item.label}</span>
           </button>
         );
