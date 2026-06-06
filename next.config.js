@@ -17,7 +17,7 @@ const nextConfig = {
               "script-src 'self' 'unsafe-inline' https://cdn.pluggy.ai https://fonts.googleapis.com",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com",
-              "img-src 'self' data: blob:",
+              "img-src 'self' data: blob: https://*.supabase.co",
               "connect-src 'self' https://*.supabase.co https://api.pluggy.ai",
               "frame-ancestors 'none'",
               "upgrade-insecure-requests",
@@ -28,5 +28,4 @@ const nextConfig = {
     ];
   },
 };
-
 module.exports = nextConfig;
