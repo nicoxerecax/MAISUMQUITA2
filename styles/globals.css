@@ -251,8 +251,8 @@ html, body {
   transition: background 0.15s;
 }
 .nav-btn:hover { background: var(--bg-alt); }
-.nav-btn .nav-icon { font-size: 21px; filter: grayscale(1) opacity(0.35); transition: filter 0.2s; }
-.nav-btn.active .nav-icon { filter: none; }
+.nav-btn svg { opacity: 0.32; transition: opacity 0.2s, stroke 0.2s; }
+.nav-btn.active svg, .nav-btn.highlight svg { opacity: 1; }
 .nav-btn .nav-label { font-size: 10px; font-family: 'DM Sans', sans-serif; font-weight: 700; color: var(--text-muted); letter-spacing: 0.3px; }
 .nav-btn.active .nav-label { color: var(--teal); }
 .nav-btn.special {
