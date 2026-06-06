@@ -1,7 +1,6 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useAvatar } from './AvatarContext';
 
 const IconHome = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -37,19 +36,17 @@ const NAV_ITEMS = [
   { Icon: IconCard,  label: 'Dívidas', path: '/dividas' },
   { Icon: IconBank,  label: 'Open',    path: '/transacoes', highlight: true },
   { Icon: IconChart, label: 'Plano',   path: '/plano' },
-  { Icon: null,      label: 'Perfil',  path: '/perfil' },
+  { Icon: IconUser,  label: 'Perfil',  path: '/perfil' },
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { avatarUrl } = useAvatar();
 
   return (
     <nav className="navbar">
       {NAV_ITEMS.map((item, i) => {
         const active = pathname === item.path;
-        const isPerfil = item.path === '/perfil';
         return (
           <button
             key={i}
