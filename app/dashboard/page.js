@@ -320,7 +320,10 @@ export default function Dashboard() {
             </div>
           </div>
         ) : (
-          debts.slice(0, 4).map((d, i) => {
+          debts.filter(d => {
+            const pct = d.valor > 0 ? Math.round((d.pago / d.valor) * 100) : 0;
+            return pct < 100;
+          }).slice(0, 4).map((d, i) => {
             const pct = d.valor > 0 ? Math.round((d.pago / d.valor) * 100) : 0;
             const color = DEBT_COLORS[i % DEBT_COLORS.length];
             return (
@@ -356,7 +359,7 @@ export default function Dashboard() {
           })
         )}
 
-        {debts.length > 4 && (
+        {debts.filter(d => d.valor > 0 ? Math.round((d.pago / d.valor) * 100) < 100 : true).length > 4 && (
           <button
             className="btn btn-outline"
             onClick={() => router.push('/dividas')}
