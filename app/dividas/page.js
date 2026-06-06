@@ -250,21 +250,23 @@ export default function Dividas() {
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
                       onClick={() => abrirEditar(d)}
-                      style={{ flex: 1, padding: '9px 0', borderRadius: 10, border: '1.5px solid var(--border)', background: 'transparent', fontWeight: 700, fontSize: 13, color: 'var(--text-sub)', cursor: 'pointer', transition: 'all 0.15s' }}
+                      style={{ flex: 1, padding: '9px 0', borderRadius: 10, border: '1.5px solid var(--border)', background: 'transparent', fontWeight: 700, fontSize: 13, color: 'var(--text-sub)', cursor: 'pointer', transition: 'all 0.15s', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                     >
-                      ✏️ Editar
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight:6}}><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      Editar
                     </button>
                     <button
                       onClick={() => quitarDivida(d)}
-                      style={{ flex: 1, padding: '9px 0', borderRadius: 10, border: '1.5px solid rgba(16,217,168,0.3)', background: 'var(--teal-bg)', fontWeight: 700, fontSize: 13, color: 'var(--teal)', cursor: 'pointer', transition: 'all 0.15s' }}
+                      style={{ flex: 1, padding: '9px 0', borderRadius: 10, border: '1.5px solid rgba(16,217,168,0.3)', background: 'var(--teal-bg)', fontWeight: 700, fontSize: 13, color: 'var(--teal)', cursor: 'pointer', transition: 'all 0.15s', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                     >
-                      ✅ Quitar
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{marginRight:6}}><polyline points="20 6 9 17 4 12"/></svg>
+                      Quitar
                     </button>
                     <button
                       onClick={() => deletarDivida(d)}
-                      style={{ width: 40, borderRadius: 10, border: '1.5px solid rgba(231,76,95,0.25)', background: 'var(--red-bg)', fontWeight: 700, fontSize: 16, color: 'var(--red)', cursor: 'pointer' }}
+                      style={{ width: 40, borderRadius: 10, border: '1.5px solid rgba(231,76,95,0.25)', background: 'var(--red-bg)', fontWeight: 700, fontSize: 16, color: 'var(--red)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                     >
-                      🗑
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                     </button>
                   </div>
                 </div>
