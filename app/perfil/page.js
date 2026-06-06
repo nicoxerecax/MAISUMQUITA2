@@ -7,6 +7,7 @@ import { maskCurrency, filterName, maskPhone } from '../../lib/masks';
 import { parseCurrency } from '../../lib/validations';
 import Navbar from '../../components/Navbar';
 import LGPDModal from '../../components/LGPDModal';
+import { useAvatar } from '../../components/AvatarContext';
 
 const SALARIO_MINIMO_2026 = 1621.00;
 
@@ -23,7 +24,7 @@ export default function Perfil() {
   const [editSenhaAtual, setEditSenhaAtual] = useState('');
   const [editSenhaNova, setEditSenhaNova] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState(null);
+  const { avatarUrl, setAvatarUrl, recarregarAvatar } = useAvatar();
   const [uploadandoFoto, setUploadandoFoto] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -32,22 +33,11 @@ export default function Perfil() {
     setTimeout(() => setToast(null), 3000);
   }
 
-  async function carregarAvatar(uid) {
-    try {
-      const { data } = await supabase.storage
-        .from('avatars')
-        .createSignedUrl(uid, 60 * 60); // URL válida por 1h
-      if (data?.signedUrl) setAvatarUrl(data.signedUrl);
-    } catch {
-      // sem foto ainda, normal
-    }
-  }
-
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) { router.replace('/login'); return; }
       setUser(session.user);
-      carregarAvatar(session.user.id);
+      recarregarAvatar(session.user.id);
       const res = await fetch('/api/perfil', { headers: { 'Content-Type': 'application/json' } });
       if (res.ok) {
         const json = await res.json();
@@ -60,8 +50,8 @@ export default function Perfil() {
     const file = e.target.files?.[0];
     if (!file || !user) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      showToast('Foto deve ter no máximo 2MB.', 'erro');
+    if (file.size > 8 * 1024 * 1024) {
+      showToast('Foto deve ter no máximo 8MB.', 'erro');
       return;
     }
 
@@ -73,7 +63,7 @@ export default function Perfil() {
 
       if (error) { showToast('Erro ao enviar foto.', 'erro'); return; }
 
-      await carregarAvatar(user.id);
+      await recarregarAvatar(user.id);
       showToast('Foto atualizada! ✅');
     } catch {
       showToast('Erro ao enviar foto.', 'erro');
@@ -240,7 +230,12 @@ export default function Perfil() {
                 }}
               >
                 {avatarUrl ? (
-                  <img src={avatarUrl} alt="Foto de perfil" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img
+                    src={avatarUrl}
+                    alt="Foto de perfil"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    onError={() => setAvatarUrl(null)}
+                  />
                 ) : (
                   uploadandoFoto ? (
                     <div className="spinner" style={{ width: 24, height: 24, borderTopColor: '#0C2340' }} />
