@@ -331,12 +331,12 @@ export default function Plano() {
               )}
 
               {/* Botões salvar/remover extra */}
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
                 <button
                   className="btn btn-secondary"
                   disabled={!pagamentoExtra || pagamentoExtra === extraSalvo}
                   onClick={salvarExtra}
-                  style={{ flex: 1, padding: '10px' }}
+                  style={{ flex: 1, padding: '10px', minWidth: 0 }}
                 >
                   Salvar valor extra
                 </button>
@@ -344,7 +344,7 @@ export default function Plano() {
                   <button
                     className="btn btn-danger"
                     onClick={removerExtra}
-                    style={{ flex: 0, padding: '10px 14px' }}
+                    style={{ flexShrink: 0, padding: '10px 16px', whiteSpace: 'nowrap' }}
                   >
                     Remover
                   </button>
@@ -365,7 +365,12 @@ export default function Plano() {
               </span>
             </div>
 
-            {sorted.map((item, i) => {
+            {sorted.filter(item => {
+              const debt = debts.find(d => d.id === item.id);
+              if (!debt) return false;
+              const pctPago = debt.valor > 0 ? Math.round((debt.pago / debt.valor) * 100) : 0;
+              return pctPago < 100;
+            }).map((item, i) => {
               const debt = debts.find(d => d.id === item.id);
               if (!debt) return null;
               const pctPago = debt.valor > 0 ? Math.round((debt.pago / debt.valor) * 100) : 0;
