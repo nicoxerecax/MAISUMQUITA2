@@ -37,10 +37,8 @@ export default function Login() {
     setLoading(true);
     setErro('');
     
-    // Faz a tentativa de login no Supabase
     const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
 
-    // Se der ERRO, a gente desliga o "Entrando..." para você tentar de novo
     if (error) {
       setLoading(false); 
       tentativas++;
@@ -54,9 +52,6 @@ export default function Login() {
       return;
     }
 
-    // Se der CERTO, o setLoading(false) NÃO é chamado aqui.
-    // O botão vai continuar mostrando "Entrando..." com o spinner rodando 
-    // enquanto o Next.js carrega a próxima página, dando o feedback visual correto.
     tentativas = 0;
     bloqueadoAte = null;
     router.replace('/dashboard');
@@ -76,14 +71,12 @@ export default function Login() {
   return (
     <div className="app-container" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
 
-      {/* Header — navy mais suave, gradiente menos saturado */}
       <div style={{
         background: 'linear-gradient(170deg, #0d2847 0%, #0f3460 55%, #122d52 100%)',
         padding: '52px 28px 44px',
         position: 'relative',
         overflow: 'hidden',
       }}>
-        {/* Orb decorativo sutil */}
         <div style={{
           position: 'absolute', top: '-60px', right: '-60px',
           width: '240px', height: '240px',
@@ -97,7 +90,6 @@ export default function Login() {
           pointerEvents: 'none',
         }} />
 
-        {/* Logo centralizada */}
         <div style={{ textAlign: 'center', position: 'relative' }}>
           <div style={{ marginBottom: 18 }}>
             <img
@@ -120,7 +112,6 @@ export default function Login() {
             Menos dívidas. Mais vida.
           </p>
 
-          {/* Badges de confiança */}
           <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 20 }}>
             {['🔐 LGPD', '🏦 Open Finance', '🔒 AES-256'].map(badge => (
               <span key={badge} style={{
@@ -136,7 +127,6 @@ export default function Login() {
         </div>
       </div>
 
-      {/* Form */}
       <div style={{ padding: '32px 28px', flex: 1 }}>
 
         {resetEnviado && (
@@ -174,8 +164,19 @@ export default function Login() {
                 placeholder="Sua senha"
                 autoComplete="current-password"
               />
-              <span className="suffix-icon" onClick={() => setMostrarSenha(v => !v)}>
-                {mostrarSenha ? '🙈' : '👁️'}
+              <span className="suffix-icon" onClick={() => setMostrarSenha(v => !v)} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-muted)' }}>
+                {mostrarSenha ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                    <line x1="1" y1="1" x2="23" y2="23"/>
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                )}
               </span>
             </div>
           </div>
@@ -207,7 +208,6 @@ export default function Login() {
           </button>
         </div>
 
-        {/* Rodapé de segurança */}
         <div style={{
           marginTop: 36, paddingTop: 20,
           borderTop: '1px solid var(--border)',
