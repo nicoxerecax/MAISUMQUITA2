@@ -336,7 +336,7 @@ export default function Plano() {
                   className="btn btn-secondary"
                   disabled={!pagamentoExtra || pagamentoExtra === extraSalvo}
                   onClick={salvarExtra}
-                  style={{ flex: 1, padding: '10px', minWidth: 0 }}
+                  style={{ flex: 1, width: 'auto', padding: '10px', minWidth: 0 }}
                 >
                   Salvar valor extra
                 </button>
@@ -344,7 +344,7 @@ export default function Plano() {
                   <button
                     className="btn btn-danger"
                     onClick={removerExtra}
-                    style={{ flexShrink: 0, padding: '10px 16px', whiteSpace: 'nowrap' }}
+                    style={{ flexShrink: 0, width: 'auto', padding: '10px 16px', whiteSpace: 'nowrap' }}
                   >
                     Remover
                   </button>
