@@ -101,7 +101,7 @@ export default function Dashboard() {
     await loadDebts(user.id);
     setShowModal(false);
     setModal({ credor: '', valor: '', juros: '', vencimento: '' });
-    showToast('Dívida adicionada! ✅');
+    showToast('Dívida adicionada!');
   }
 
   if (!user) {
