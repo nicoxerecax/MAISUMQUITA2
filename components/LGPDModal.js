@@ -66,7 +66,7 @@ export default function LGPDModal({ onConfirm, onClose }) {
 
           {/* DPO BAR */}
           <div style={styles.dpoBar}>
-            <strong>Encarregado (DPO):</strong> Raul Antonio (UNA Divinópolis) — dpo@quita.app
+            <strong> ():</strong> 
           </div>
 
           {/* CONTEÚDO EM ACCORDION COM SCROLL INTERNO COMPACTO */}
