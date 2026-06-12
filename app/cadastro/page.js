@@ -51,7 +51,7 @@ function ModalPagamentoAlto({ valor, recomendado, onConfirmar, onAjustar }) {
           </h3>
           <p style={{ fontSize: 14, color: 'var(--text-sub)', lineHeight: 1.6 }}>
             Você quer pagar <strong>R$ {valor}</strong> a mais por mês, mas recomendamos no máximo{' '}
-            <strong style={{ color: 'var(--teal)' }}>R$ {recomendado}</strong> (30% da sua renda).
+            <strong style={{ color: 'var(--teal)' }}>R$ {recommended}</strong> (30% da sua renda).
           </p>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 10, lineHeight: 1.5 }}>
             Comprometer mais que 30% da renda com dívidas pode dificultar pagar despesas essenciais como alimentação, aluguel e transporte.
@@ -229,20 +229,99 @@ export default function Cadastro() {
 
   // ---- RENDERS ----
 
+  // PARTE REESTRUTURADA E CORRIGIDA PARA O PADRÃO CLEAN EXIGIDO
   if (etapa === 'loading') {
     return (
-      <div className="app-container" style={{ justifyContent: 'center', alignItems: 'center', padding: '40px 28px', textAlign: 'center', background: 'var(--navy-grad)' }}>
-        <div style={{ fontSize: 56, marginBottom: 24 }}>🚀</div>
-        <h2 style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 22, color: '#FFF', marginBottom: 8 }}>
-          Criando seu plano...
-        </h2>
-        <p key={fraseIdx} className="phrase-anim" style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', fontStyle: 'italic', marginBottom: 36 }}>
-          "{FRASES[fraseIdx]}"
-        </p>
-        <div style={{ width: '100%', height: 6, background: 'rgba(255,255,255,0.1)', borderRadius: 3, overflow: 'hidden', marginBottom: 12 }}>
-          <div id="loading-bar" style={{ width: `${loadingProgress}%` }} />
+      <div className="app-container" style={{ 
+        justifyContent: 'center', 
+        alignItems: 'center', 
+        padding: '32px 24px', 
+        textAlign: 'center', 
+        background: '#f8fafc',
+        minHeight: '100vh'
+      }}>
+        {/* Adiciona a animação nativa do spinner diretamente no escopo do componente */}
+        <style dangerouslySetInnerHTML={{__html: `
+          @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+          }
+          .custom-spinner {
+            animation: spin 1s linear infinite;
+          }
+        `}} />
+
+        <div style={{
+          background: '#ffffff',
+          borderRadius: '16px',
+          padding: '40px 24px',
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.03), 0 1px 3px rgba(0, 0, 0, 0.02)',
+          border: '1px solid #e2e8f0',
+          width: '100%',
+          maxWidth: '380px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center'
+        }}>
+          {/* Loader Circular SVG usando a paleta do app */}
+          <div style={{ position: 'relative', width: '72px', height: '72px', marginBottom: '24px' }}>
+            <svg className="custom-spinner" width="72" height="72" viewBox="0 0 50 50" style={{ transformOrigin: 'center' }}>
+              <circle cx="25" cy="25" r="20" fill="none" stroke="#edf2f7" strokeWidth="4" />
+              <circle cx="25" cy="25" r="20" fill="none" stroke="#0db896" strokeWidth="4" strokeDasharray="31.4 31.4" strokeLinecap="round" />
+            </svg>
+            <div style={{ 
+              position: 'absolute', 
+              top: 0, left: 0, right: 0, bottom: 0, 
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '13px', fontWeight: '700', color: '#0a1f3c'
+            }}>
+              {loadingProgress}%
+            </div>
+          </div>
+
+          <h2 style={{ 
+            fontSize: '18px', 
+            fontWeight: '700', 
+            color: '#0a1f3c', 
+            marginBottom: '8px',
+            letterSpacing: '-0.3px'
+          }}>
+            Analisando dados financeiros
+          </h2>
+          
+          <p key={fraseIdx} style={{ 
+            fontSize: '13px', 
+            color: '#4a5568', 
+            lineHeight: '1.5',
+            minHeight: '40px',
+            margin: '0 0 28px 0',
+            padding: '0 8px'
+          }}>
+            "{FRASES[fraseIdx]}"
+          </p>
+
+          {/* Barra de progresso horizontal slim e polida */}
+          <div style={{ 
+            width: '100%', 
+            height: '6px', 
+            background: '#edf2f7', 
+            borderRadius: '100px', 
+            overflow: 'hidden',
+            marginBottom: '6px'
+          }}>
+            <div style={{ 
+              width: `${loadingProgress}%`, 
+              height: '100%', 
+              background: '#0db896',
+              borderRadius: '100px',
+              transition: 'width 0.05s ease-out'
+            }} />
+          </div>
+          
+          <span style={{ fontSize: '11px', color: '#a0aec0', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            Configurando PostgreSQL RLS
+          </span>
         </div>
-        <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>{loadingProgress}%</span>
       </div>
     );
   }
@@ -515,7 +594,7 @@ export default function Cadastro() {
 
         <StepIndicator etapa="plano" />
 
-        <div style={{ marginBottom: 20 }}>
+        <div style={{ MaggieBottom: 20 }}>
           <h2 className="display-title" style={{ fontSize: 22 }}>Escolha seu método</h2>
           <p style={{ fontSize: 14, color: 'var(--text-sub)', marginTop: 6, lineHeight: 1.5 }}>
             Calculei dois planos com suas dívidas. Escolha o que mais combina com você.
@@ -592,7 +671,7 @@ export default function Cadastro() {
         {/* Card Bola de neve */}
         <div className={`plan-compare-card${planoEscolhido === 'boladeneve' ? ' selected' : ''}${rec === 'boladeneve' ? ' recommended' : ''}`}
           onClick={() => setPlanoEscolhido('boladeneve')} style={{ marginBottom: 20 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, MaggieBottom: 12 }}>
             <div style={{ fontSize: 28 }}>⛄</div>
             <div>
               <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>Bola de neve</div>
