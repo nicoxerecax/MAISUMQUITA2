@@ -15,7 +15,7 @@ const FRASES = [
   'Você só precisa vencer 1 dia de cada vez!',
 ];
 
-// NOVA ORDEM: 1.Dívidas → 2.Dados(com renda) → 3.Plano
+// ORDEM: 1.Dívidas → 2.Dados (com renda) → 3.Plano
 const ETAPAS = ['dividas', 'pessoal', 'plano'];
 const ETAPA_LABEL = { dividas: 'Dívidas', pessoal: 'Dados', plano: 'Plano' };
 
@@ -50,11 +50,11 @@ function ModalPagamentoAlto({ valor, recomendado, onConfirmar, onAjustar }) {
             Valor acima do recomendado
           </h3>
           <p style={{ fontSize: 14, color: 'var(--text-sub)', lineHeight: 1.6 }}>
-            Você quer pagar <strong>R$ {valor}</strong> a mais por mês, mas recomendamos no máximo{' '}
-            <strong style={{ color: 'var(--teal)' }}>R$ {recommended}</strong> (30% da sua renda).
+            Queres pagar <strong>R$ {valor}</strong> por mês, mas recomendamos no máximo{' '}
+            <strong style={{ color: 'var(--teal)' }}>R$ {recommended}</strong> (30% da tua renda).
           </p>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 10, lineHeight: 1.5 }}>
-            Comprometer mais que 30% da renda com dívidas pode dificultar pagar despesas essenciais como alimentação, aluguel e transporte.
+            Comprometer mais do que 30% da renda com dívidas pode dificultar o pagamento de despesas essenciais como alimentação, renda e transporte.
           </p>
         </div>
         <button className="btn btn-primary" onClick={onConfirmar} style={{ marginBottom: 10 }}>
@@ -83,7 +83,11 @@ export default function Cadastro() {
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [fraseIdx, setFraseIdx] = useState(0);
   const [mostrarSenha, setMostrarSenha] = useState(false);
-  const [pagamentoExtra, setPagamentoExtra] = useState('');
+  
+  // Controlo do pagamento mensal e do modo de escolha
+  const [pagamentoMensal, setPagamentoMensal] = useState('');
+  const [modoPagamento, setModoPagamento] = useState('recomendado'); // recomendado | personalizado
+  
   const [showAlertaPagamento, setShowAlertaPagamento] = useState(false);
 
   // Renda mensal
@@ -96,24 +100,26 @@ export default function Cadastro() {
     return 0;
   }, [tipoRenda, rendaPersonalizada]);
 
-  // 30% da renda = limite recomendado
-  const limiteRecomendado = rendaMensal * 0.3;
+  // 30% da renda = limite máximo recomendado
+  const limiteRecomendado = useMemo(() => rendaMensal * 0.3, [rendaMensal]);
 
-  // Calcular comparativo de planos (usando renda para sugerir extra)
-  const extraNum = parseCurrency(pagamentoExtra);
+  // Transforma o valor inserido para o formato numérico da calculadora
+  const valorMensalNum = parseCurrency(pagamentoMensal);
+
+  // Passa o valor do pagamento mensal diretamente para a simulação dos planos
   const comparativo = useMemo(() => {
-    if (debts.length === 0) return null;
-    return compararPlanos(debts, extraNum);
-  }, [debts, extraNum]);
+    if (debts.length === 0 || valorMensalNum <= 0) return null;
+    return compararPlanos(debts, valorMensalNum);
+  }, [debts, valorMensalNum]);
 
-  // boas-vindas
+  // Boas-vindas
   function goToDebts() {
     if (!nomeInicial.trim()) return;
     setFormPessoal(p => ({ ...p, nome: nomeInicial }));
     setEtapa('dividas');
   }
 
-  // dívidas
+  // Dívidas
   function addDebt() {
     if (!tmpDebt.credor.trim() || !tmpDebt.valor) return;
     const valor = parseCurrency(tmpDebt.valor);
@@ -131,7 +137,7 @@ export default function Cadastro() {
   function removeDebt(id) { setDebts(prev => prev.filter(d => d.id !== id)); }
   function handleDebtKeyDown(e) { if (e.key === 'Enter') addDebt(); }
 
-  // pessoal
+  // Validações dos dados pessoais
   const senhaScore = forca(formPessoal.senha);
   const rendaValida = rendaMensal > 0;
   const pessoalValido =
@@ -143,17 +149,21 @@ export default function Cadastro() {
     rendaValida &&
     lgpdAceito;
 
-  // Ao ir para plano, pré-preencher pagamento extra com 30% da renda se não preenchido
+  // Inicializa o input com o valor Recomendado (30% da renda) por padrão ao avançar
   function irParaPlano() {
-    if (!pagamentoExtra && limiteRecomendado > 0) {
-      setPagamentoExtra(limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 }));
+    if (limiteRecomendado > 0) {
+      setPagamentoMensal(limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 }));
+      setModoPagamento('recomendado');
+    } else {
+      setPagamentoMensal('');
+      setModoPagamento('personalizado');
     }
     setEtapa('plano');
   }
 
-  // Verificar alerta antes de finalizar
+  // Só mostra o modal de aviso se o valor ultrapassar estritamente os 30% recomendados
   function tentarFinalizar() {
-    if (limiteRecomendado > 0 && extraNum > limiteRecomendado) {
+    if (limiteRecomendado > 0 && valorMensalNum > (limiteRecomendado + 0.005)) {
       setShowAlertaPagamento(true);
       return;
     }
@@ -162,7 +172,7 @@ export default function Cadastro() {
 
   async function finalizarCadastro() {
     setShowAlertaPagamento(false);
-    if (!pessoalValido) return;
+    if (!pessoalValido || valorMensalNum <= 0) return;
     setLoading(true);
     setErro('');
 
@@ -179,6 +189,7 @@ export default function Cadastro() {
           plano_quitacao: planoEscolhido,
           dividas: debts,
           renda_mensal: rendaMensal,
+          pagamento_mensal: valorMensalNum
         }),
       });
 
@@ -195,7 +206,7 @@ export default function Cadastro() {
       });
 
       if (loginErr) {
-        setErro('Conta criada! Faça login para continuar.');
+        setErro('Conta criada! Faz login para continuar.');
         setLoading(false);
         router.push('/login');
         return;
@@ -204,7 +215,7 @@ export default function Cadastro() {
       setEtapa('loading');
       startLoadingAnimation();
     } catch {
-      setErro('Erro de conexão. Tente novamente.');
+      setErro('Erro de ligação. Tenta novamente.');
       setLoading(false);
     }
   }
@@ -229,7 +240,6 @@ export default function Cadastro() {
 
   // ---- RENDERS ----
 
-  // PARTE REESTRUTURADA E CORRIGIDA PARA O PADRÃO CLEAN EXIGIDO
   if (etapa === 'loading') {
     return (
       <div className="app-container" style={{ 
@@ -240,15 +250,9 @@ export default function Cadastro() {
         background: '#f8fafc',
         minHeight: '100vh'
       }}>
-        {/* Adiciona a animação nativa do spinner diretamente no escopo do componente */}
         <style dangerouslySetInnerHTML={{__html: `
-          @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-          }
-          .custom-spinner {
-            animation: spin 1s linear infinite;
-          }
+          @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+          .custom-spinner { animation: spin 1s linear infinite; }
         `}} />
 
         <div style={{
@@ -263,7 +267,6 @@ export default function Cadastro() {
           flexDirection: 'column',
           alignItems: 'center'
         }}>
-          {/* Loader Circular SVG usando a paleta do app */}
           <div style={{ position: 'relative', width: '72px', height: '72px', marginBottom: '24px' }}>
             <svg className="custom-spinner" width="72" height="72" viewBox="0 0 50 50" style={{ transformOrigin: 'center' }}>
               <circle cx="25" cy="25" r="20" fill="none" stroke="#edf2f7" strokeWidth="4" />
@@ -279,47 +282,21 @@ export default function Cadastro() {
             </div>
           </div>
 
-          <h2 style={{ 
-            fontSize: '18px', 
-            fontWeight: '700', 
-            color: '#0a1f3c', 
-            marginBottom: '8px',
-            letterSpacing: '-0.3px'
-          }}>
+          <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#0a1f3c', marginBottom: '8px', letterSpacing: '-0.3px' }}>
             Analisando dados financeiros
           </h2>
           
-          <p key={fraseIdx} style={{ 
-            fontSize: '13px', 
-            color: '#4a5568', 
-            lineHeight: '1.5',
-            minHeight: '40px',
-            margin: '0 0 28px 0',
-            padding: '0 8px'
-          }}>
+          <p key={fraseIdx} style={{ fontSize: '13px', color: '#4a5568', lineHeight: '1.5', minHeight: '40px', margin: '0 0 28px 0', padding: '0 8px' }}>
             "{FRASES[fraseIdx]}"
           </p>
 
-          {/* Barra de progresso horizontal slim e polida */}
-          <div style={{ 
-            width: '100%', 
-            height: '6px', 
-            background: '#edf2f7', 
-            borderRadius: '100px', 
-            overflow: 'hidden',
-            marginBottom: '6px'
-          }}>
-            <div style={{ 
-              width: `${loadingProgress}%`, 
-              height: '100%', 
-              background: '#0db896',
-              borderRadius: '100px',
-              transition: 'width 0.05s ease-out'
-            }} />
+          <div style={{ width: '100%', height: '6px', background: '#edf2f7', borderRadius: '100px', overflow: 'hidden', marginBottom: '6px' }}>
+            <div style={{ width: `${loadingProgress}%`, height: '100%', background: '#0db896', borderRadius: '100px', transition: 'width 0.05s ease-out' }} />
           </div>
           
+          {/* TEXTO CORRIGIDO — Sem termos de BD à vista */}
           <span style={{ fontSize: '11px', color: '#a0aec0', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Configurando PostgreSQL RLS
+            🔐 Ambiente seguro e dados criptografados
           </span>
         </div>
       </div>
@@ -339,17 +316,17 @@ export default function Cadastro() {
             Olá! Eu sou o Quita.
           </h1>
           <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', marginTop: 10, lineHeight: 1.6 }}>
-            Vou te ajudar a criar um plano personalizado para quitar suas dívidas mais rápido.
+            Vou ajudar-te a criar um plano personalizado para liquidares as tuas dívidas mais rapidamente.
           </p>
         </div>
         <div style={{ padding: '36px 28px', flex: 1 }}>
           <div className="input-group">
-            <label>Como posso te chamar?</label>
+            <label>Como posso chamar-te?</label>
             <div className="input-wrap">
               <input
                 value={nomeInicial}
                 onChange={e => setNomeInicial(filterName(e.target.value))}
-                placeholder="Seu primeiro nome"
+                placeholder="O teu primeiro nome"
                 autoFocus
                 onKeyDown={e => e.key === 'Enter' && goToDebts()}
               />
@@ -372,9 +349,9 @@ export default function Cadastro() {
       <div className="app-container" style={{ padding: '28px 24px', minHeight: '100vh' }}>
         <StepIndicator etapa="dividas" />
         <div style={{ marginBottom: 24 }}>
-          <h2 className="display-title" style={{ fontSize: 22 }}>Suas dívidas, {nomeInicial}!</h2>
+          <h2 className="display-title" style={{ fontSize: 22 }}>As tuas dívidas, {nomeInicial}!</h2>
           <p style={{ fontSize: 14, color: 'var(--text-sub)', marginTop: 6, lineHeight: 1.5 }}>
-            Cadastre o que você deve. Quanto mais completo, melhor o plano.
+            Regista o que deves. Quanto mais completo for, melhor será o plano.
           </p>
         </div>
 
@@ -427,7 +404,7 @@ export default function Cadastro() {
         </div>
 
         <button className="btn btn-primary" disabled={debts.length === 0} onClick={() => setEtapa('pessoal')}>
-          {debts.length === 0 ? 'Adicione ao menos uma dívida' : `Continuar com ${debts.length} dívida${debts.length !== 1 ? 's' : ''} →`}
+          {debts.length === 0 ? 'Adiciona pelo menos uma dívida' : `Continuar com ${debts.length} dívida${debts.length !== 1 ? 's' : ''} →`}
         </button>
         <button className="btn btn-ghost" onClick={() => setEtapa('boas-vindas')} style={{ marginTop: 8 }}>← Voltar</button>
       </div>
@@ -448,8 +425,8 @@ export default function Cadastro() {
         <StepIndicator etapa="pessoal" />
 
         <div style={{ marginBottom: 24 }}>
-          <h2 className="display-title" style={{ fontSize: 22 }}>Seus dados</h2>
-          <p style={{ fontSize: 14, color: 'var(--text-sub)', marginTop: 6 }}>Para criar sua conta com segurança.</p>
+          <h2 className="display-title" style={{ fontSize: 22 }}>Os teus dados</h2>
+          <p style={{ fontSize: 14, color: 'var(--text-sub)', marginTop: 6 }}>Para criar a tua conta em segurança.</p>
         </div>
 
         {erro && <div className="alert alert-error visible"><span>⚠️</span><span>{erro}</span></div>}
@@ -460,7 +437,7 @@ export default function Cadastro() {
             Renda mensal
           </div>
           <p style={{ fontSize: 13, color: 'var(--text-sub)', marginBottom: 12, lineHeight: 1.5 }}>
-            Vou usar pra recomendar o quanto reservar por mês pras suas dívidas.
+            Vou usar este valor para recomendar quanto deves reservar por mês para as dívidas.
           </p>
           <div className="income-options">
             <div className={`income-opt${tipoRenda === 'minimo' ? ' selected' : ''}`} onClick={() => setTipoRenda('minimo')}>
@@ -471,7 +448,7 @@ export default function Cadastro() {
             <div className={`income-opt${tipoRenda === 'personalizada' ? ' selected' : ''}`} onClick={() => setTipoRenda('personalizada')}>
               <span className="opt-icon">✏️</span>
               <span className="opt-label">Personalizada</span>
-              <span className="opt-sub">Digite o valor</span>
+              <span className="opt-sub">Insere o valor</span>
             </div>
           </div>
           {tipoRenda === 'minimo' && (
@@ -479,7 +456,7 @@ export default function Cadastro() {
           )}
           {tipoRenda === 'personalizada' && (
             <div className="input-group" style={{ marginTop: 12 }}>
-              <label>Quanto você ganha por mês?</label>
+              <label>Quanto ganhas por mês?</label>
               <div className="input-wrap">
                 <span className="prefix">R$</span>
                 <input className="has-prefix" value={rendaPersonalizada} onChange={e => setRendaPersonalizada(maskCurrency(e.target.value))} placeholder="0,00" inputMode="numeric" />
@@ -491,7 +468,7 @@ export default function Cadastro() {
         <div className="input-group">
           <label>Nome completo</label>
           <div className="input-wrap">
-            <input value={formPessoal.nome} onChange={e => setFormPessoal(p => ({ ...p, nome: filterName(e.target.value) }))} placeholder="Seu nome completo" />
+            <input value={formPessoal.nome} onChange={e => setFormPessoal(p => ({ ...p, nome: filterName(e.target.value) }))} placeholder="O teu nome completo" />
           </div>
         </div>
 
@@ -543,13 +520,13 @@ export default function Cadastro() {
             </div>
           )}
           {formPessoal.senha && !validarSenha(formPessoal.senha) && (
-            <div className="input-error-msg visible">Use maiúscula, número e caractere especial (!@#$%)</div>
+            <div className="input-error-msg visible">Usa uma maiúscula, um número e um caráter especial (!@#$%)</div>
           )}
         </div>
 
         <div className="security-badge">
           <span>🔐</span>
-          <span>CPF criptografado. Dados protegidos conforme a LGPD.</span>
+          <span>CPF encriptado. Dados protegidos nos termos da LGPD.</span>
         </div>
 
         <label className="checkbox-wrap">
@@ -565,7 +542,7 @@ export default function Cadastro() {
         </label>
 
         <button className="btn btn-primary" disabled={!pessoalValido} onClick={irParaPlano} style={{ marginTop: 4 }}>
-          Ver meu plano →
+          Ver o meu plano →
         </button>
         <button className="btn btn-ghost" onClick={() => setEtapa('dividas')} style={{ marginTop: 8 }}>← Voltar</button>
       </div>
@@ -577,16 +554,20 @@ export default function Cadastro() {
     const av = comparativo?.avalanche;
     const bn = comparativo?.boladeneve;
     const rec = comparativo?.recomendado || 'avalanche';
+    
+    // Alerta fica vermelho se passar estritamente do teto recomendado
+    const isEstourado = limiteRecomendado > 0 && valorMensalNum > (limiteRecomendado + 0.005);
 
     return (
       <div className="app-container" style={{ padding: '28px 24px', minHeight: '100vh' }}>
         {showAlertaPagamento && (
           <ModalPagamentoAlto
-            valor={extraNum.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+            valor={valorMensalNum.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
             recomendado={limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
             onConfirmar={finalizarCadastro}
             onAjustar={() => {
-              setPagamentoExtra(limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 }));
+              setPagamentoMensal(limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 }));
+              setModoPagamento('recomendado');
               setShowAlertaPagamento(false);
             }}
           />
@@ -594,36 +575,85 @@ export default function Cadastro() {
 
         <StepIndicator etapa="plano" />
 
-        <div style={{ MaggieBottom: 20 }}>
-          <h2 className="display-title" style={{ fontSize: 22 }}>Escolha seu método</h2>
+        <div style={{ marginBottom: 20 }}>
+          <h2 className="display-title" style={{ fontSize: 22 }}>Escolhe o teu método</h2>
           <p style={{ fontSize: 14, color: 'var(--text-sub)', marginTop: 6, lineHeight: 1.5 }}>
-            Calculei dois planos com suas dívidas. Escolha o que mais combina com você.
+            Calculei dois planos com base nas tuas dívidas. Escolhe o que melhor se adapta a ti.
           </p>
         </div>
 
-        {/* Pagamento extra — pré-preenchido com 30% da renda */}
-        <div className="input-group" style={{ marginBottom: 8 }}>
-          <label>Quanto pode pagar a mais por mês? (opcional)</label>
-          <div className="input-wrap">
-            <span className="prefix">R$</span>
-            <input className="has-prefix" value={pagamentoExtra}
-              onChange={e => setPagamentoExtra(maskCurrency(e.target.value))}
-              placeholder="Ex.: 300,00" />
+        {/* SELETOR DE VALOR MENSAL */}
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 8 }}>
+            Quanto vais pagar por mês?
+          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+            <button 
+              type="button"
+              className={`btn ${modoPagamento === 'recomendado' ? 'btn-secondary' : 'btn-ghost'}`}
+              style={{ 
+                padding: '10px', 
+                fontSize: '13px', 
+                border: modoPagamento === 'recomendado' ? '2px solid var(--teal)' : '1px solid var(--border)',
+                background: modoPagamento === 'recomendado' ? 'rgba(13,184,150,0.08)' : 'transparent',
+                color: modoPagamento === 'recomendado' ? 'var(--teal)' : 'var(--text-sub)',
+                fontWeight: '700'
+              }}
+              onClick={() => {
+                setModoPagamento('recomendado');
+                setPagamentoMensal(limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 }));
+              }}
+            >
+              💵 Recomendado (30%)
+            </button>
+            <button 
+              type="button"
+              className={`btn ${modoPagamento === 'personalizado' ? 'btn-secondary' : 'btn-ghost'}`}
+              style={{ 
+                padding: '10px', 
+                fontSize: '13px', 
+                border: modoPagamento === 'personalizado' ? '2px solid var(--teal)' : '1px solid var(--border)',
+                background: modoPagamento === 'personalizado' ? 'rgba(13,184,150,0.08)' : 'transparent',
+                color: modoPagamento === 'personalizado' ? 'var(--teal)' : 'var(--text-sub)',
+                fontWeight: '700'
+              }}
+              onClick={() => {
+                setModoPagamento('personalizado');
+                setPagamentoMensal('');
+              }}
+            >
+              ✏️ Outro Valor
+            </button>
+          </div>
+
+          <div className="input-wrap" style={{ borderColor: isEstourado ? 'var(--red)' : 'var(--border)' }}>
+            <span className="prefix" style={{ color: isEstourado ? 'var(--red)' : 'var(--text-muted)' }}>R$</span>
+            <input 
+              className="has-prefix" 
+              value={pagamentoMensal}
+              disabled={modoPagamento === 'recomendado'}
+              onChange={e => setPagamentoMensal(maskCurrency(e.target.value))}
+              placeholder="0,00" 
+              style={{ color: isEstourado ? 'var(--red)' : 'var(--text)' }}
+            />
           </div>
         </div>
 
-        {/* Indicador do limite recomendado */}
+        {/* FEEDBACK DE SEGURANÇA ORÇAMENTAL */}
         {limiteRecomendado > 0 && (
           <div style={{
-            fontSize: 12, color: extraNum > limiteRecomendado ? 'var(--orange)' : 'var(--teal)',
-            marginBottom: 16, fontWeight: 600,
-            background: extraNum > limiteRecomendado ? 'rgba(245,166,35,0.08)' : 'var(--teal-bg)',
-            padding: '8px 12px', borderRadius: 10,
-            border: `1px solid ${extraNum > limiteRecomendado ? 'rgba(245,166,35,0.25)' : 'rgba(16,217,168,0.2)'}`,
+            fontSize: 12, 
+            color: isEstourado ? 'var(--red)' : 'var(--teal)',
+            marginBottom: 20, 
+            fontWeight: 600,
+            background: isEstourado ? 'rgba(192,57,43,0.08)' : 'var(--teal-bg)',
+            padding: '8px 12px', 
+            borderRadius: 10,
+            border: `1px solid ${isEstourado ? 'rgba(192,57,43,0.25)' : 'rgba(16,217,168,0.2)'}`,
           }}>
-            {extraNum > limiteRecomendado
-              ? `⚠️ Acima do recomendado (máx. R$ ${limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} = 30% da renda)`
-              : `✅ Recomendado: até R$ ${limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} por mês (30% da renda)`}
+            {isEstourado
+              ? `⚠️ Acima do recomendado (Máx. seguro: R$ ${limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} extraídos dos 30% da tua renda)`
+              : `✅ Orçamento Seguro: Até R$ ${limiteRecomendado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} por mês mantém as tuas contas saudáveis.`}
           </div>
         )}
 
@@ -634,7 +664,7 @@ export default function Cadastro() {
             <div style={{ fontSize: 28 }}>⚡</div>
             <div>
               <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>Avalanche</div>
-              <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>Paga a dívida com maior juros primeiro</div>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>Liquida primeiro a dívida com os juros mais altos</div>
             </div>
             <div style={{ marginLeft: 'auto' }}>
               <div style={{ width: 22, height: 22, borderRadius: '50%',
@@ -645,7 +675,7 @@ export default function Cadastro() {
               </div>
             </div>
           </div>
-          {av && (
+          {av && valorMensalNum > 0 ? (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div style={{ background: 'var(--bg-alt)', borderRadius: 10, padding: '10px 12px' }}>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, marginBottom: 2 }}>PRAZO</div>
@@ -665,17 +695,19 @@ export default function Cadastro() {
                 </div>
               )}
             </div>
+          ) : (
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic', padding: '4px 0' }}>Insere um valor mensal válido para simular os prazos</div>
           )}
         </div>
 
         {/* Card Bola de neve */}
         <div className={`plan-compare-card${planoEscolhido === 'boladeneve' ? ' selected' : ''}${rec === 'boladeneve' ? ' recommended' : ''}`}
           onClick={() => setPlanoEscolhido('boladeneve')} style={{ marginBottom: 20 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, MaggieBottom: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
             <div style={{ fontSize: 28 }}>⛄</div>
             <div>
               <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>Bola de neve</div>
-              <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>Quita a menor dívida primeiro (motivação)</div>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>Liquida primeiro a menor dívida (foco na motivação)</div>
             </div>
             <div style={{ marginLeft: 'auto' }}>
               <div style={{ width: 22, height: 22, borderRadius: '50%',
@@ -686,7 +718,7 @@ export default function Cadastro() {
               </div>
             </div>
           </div>
-          {bn && (
+          {bn && valorMensalNum > 0 ? (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div style={{ background: 'var(--bg-alt)', borderRadius: 10, padding: '10px 12px' }}>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, marginBottom: 2 }}>PRAZO</div>
@@ -706,11 +738,13 @@ export default function Cadastro() {
                 </div>
               )}
             </div>
+          ) : (
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic', padding: '4px 0' }}>Insere um valor mensal válido para simular os prazos</div>
           )}
         </div>
 
-        <button className="btn btn-primary" disabled={loading} onClick={tentarFinalizar}>
-          {loading ? <><span className="spinner" />Criando conta...</> : `Criar conta com ${planoEscolhido === 'avalanche' ? '⚡ Avalanche' : '⛄ Bola de neve'} →`}
+        <button className="btn btn-primary" disabled={loading || valorMensalNum <= 0} onClick={tentarFinalizar}>
+          {loading ? <><span className="spinner" />A criar conta...</> : `Criar conta com ${planoEscolhido === 'avalanche' ? '⚡ Avalanche' : '⛄ Bola de neve'} →`}
         </button>
         <button className="btn btn-ghost" onClick={() => setEtapa('pessoal')} style={{ marginTop: 8 }}>← Voltar</button>
       </div>
